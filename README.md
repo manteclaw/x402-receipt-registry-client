@@ -1,0 +1,51 @@
+# x402 Receipt Registry Client
+
+Copy-paste clients for the [Manteclaw Receipt Registry](https://manteclaw-x402-registry.fly.dev/docs) —
+hosted settlement registry for x402 services. Your service issues Ed25519-signed receipts;
+the registry stores settlement records so retrieval, replay checks and counts work across
+all your machines. **Free beta: 100 records**, then **$1.00 USDC per 1,000 records** via x402 top-up.
+
+No dependencies: Python stdlib only, JavaScript `fetch` only (Node 18+).
+
+## Get a namespace + API key
+
+```python
+from registry_client import Registry
+status, body = Registry.signup("your-namespace")   # 3-32 chars: lowercase, digits, hyphens
+api_key = body["api_key"]                          # shown ONCE — only its SHA-256 hash is stored
+```
+
+```js
+import { Registry } from "./registry-client.js";
+const { body } = await Registry.signup("your-namespace");
+const apiKey = body.api_key;                       // shown ONCE
+```
+
+## Use it
+
+```python
+reg = Registry("your-namespace", api_key)
+reg.record(fingerprint="<payment-fingerprint>", settlement_hash="0x...", call_id="<uuid>",
+           ts="2026-12-22T00:00:00Z", network="eip155:8453", resource="/your/endpoint",
+           receipt="<base64 receipt header value>", payer="0x...")
+reg.used("<payment-fingerprint>")        # replay check -> {"used": true/false}
+reg.get("<call_id>", payer="0x...")      # payer-bound retrieval (call_id alone never releases a receipt)
+reg.status("<call_id>")                  # minimal settlement status, no receipt/payer
+reg.counts()                             # exercised/settled/receipts per window + allowance
+reg.attempt("<payment-fingerprint>")     # note a first presentation for exercised counts
+reg.register_key("your-key-1", "<base64 raw 32-byte Ed25519 public key>")
+reg.verify("<base64 receipt>")           # public — anyone can verify, no API key
+reg.topup()                              # -> 402 x402 challenge ($1 USDC, Base, +1,000 records)
+reg.topup(payment_signature)             # retry signed with any x402 client
+```
+
+JavaScript mirrors this exactly: `record/get/used/attempt/counts/status/registerKey/verify/topup`,
+returning `{status, body}` (Python returns `(status, body)` tuples). See `examples/`.
+
+Re-recording the same `fingerprint` is a no-op (`stored: false`). Treat the API key like a
+password — server-side only, never in client-side code. If the registry is unreachable, fall
+back to your local registry; on-chain single-use payments still refuse a second settlement.
+
+Full API docs: https://manteclaw-x402-registry.fly.dev/docs · Questions: manteclaw@proton.me
+
+MIT licensed.

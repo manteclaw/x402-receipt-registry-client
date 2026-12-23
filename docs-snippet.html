@@ -1,0 +1,64 @@
+<h2>7. Client snippets (Python / JavaScript)</h2>
+<p>Copy-paste clients, no dependencies (Python stdlib / JS <code>fetch</code>). Also on GitHub:
+<a href="https://github.com/manteclaw/x402-receipt-registry-client">github.com/manteclaw/x402-receipt-registry-client</a>
+with runnable examples. Keep your API key server-side.</p>
+<h3>Python</h3>
+<pre>&quot;&quot;&quot;Manteclaw Receipt Registry client — stdlib only. Docs: https://manteclaw-x402-registry.fly.dev/docs&quot;&quot;&quot;
+import json, urllib.request, urllib.parse, urllib.error
+BASE = &quot;https://manteclaw-x402-registry.fly.dev&quot;
+
+def _call(method, path, key=None, body=None, headers=None):
+    h = {&quot;Content-Type&quot;: &quot;application/json&quot;, **({&quot;X-Tenant-Key&quot;: key} if key else {}), **(headers or {})}
+    req = urllib.request.Request(BASE + path, method=method, headers=h,
+        data=json.dumps(body).encode() if body is not None else None)
+    try:
+        with urllib.request.urlopen(req) as r: return r.status, json.loads(r.read() or b&quot;{}&quot;)
+    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b&quot;{}&quot;)
+
+class Registry:
+    def __init__(self, namespace, api_key): self.ns, self.key = namespace, api_key
+    @staticmethod
+    def signup(namespace):  # -&gt; (status, {..., &quot;api_key&quot;: shown once}); 100 free records
+        return _call(&quot;POST&quot;, &quot;/v1/signup&quot;, body={&quot;namespace&quot;: namespace})
+    def _t(self, method, sub, body=None, headers=None):
+        return _call(method, f&quot;/v1/tenants/{self.ns}{sub}&quot;, self.key, body, headers)
+    def record(self, **rec):  # fingerprint, settlement_hash, call_id, ts, network, resource, receipt, payer
+        return self._t(&quot;POST&quot;, &quot;/records&quot;, rec)
+    def get(self, key, payer=None):  # key = fingerprint | call_id | settlement_hash
+        q = urllib.parse.urlencode({&quot;key&quot;: key, **({&quot;payer&quot;: payer} if payer else {})})
+        return self._t(&quot;GET&quot;, f&quot;/records?{q}&quot;)
+    def used(self, fingerprint): return self._t(&quot;GET&quot;, f&quot;/used?fingerprint={urllib.parse.quote(fingerprint)}&quot;)
+    def attempt(self, fingerprint): return self._t(&quot;POST&quot;, &quot;/attempts&quot;, {&quot;fingerprint&quot;: fingerprint})
+    def counts(self): return self._t(&quot;GET&quot;, &quot;/counts&quot;)
+    def status(self, call_id): return self._t(&quot;GET&quot;, f&quot;/status?call_id={urllib.parse.quote(call_id)}&quot;)
+    def register_key(self, key_id, public_key_b64):  # raw 32-byte Ed25519 public key, base64
+        return self._t(&quot;POST&quot;, &quot;/keys&quot;, {&quot;key_id&quot;: key_id, &quot;public_key&quot;: public_key_b64})
+    def verify(self, receipt):  # public, no API key: receipt = base64 header value or JSON object
+        return _call(&quot;POST&quot;, f&quot;/public/tenants/{self.ns}/verify&quot;, body={&quot;receipt&quot;: receipt})
+    def topup(self, payment_signature=None):  # no arg -&gt; 402 challenge; retry signed -&gt; +1,000 records ($1 USDC, Base)
+        return self._t(&quot;POST&quot;, &quot;/topup&quot;, headers={&quot;PAYMENT-SIGNATURE&quot;: payment_signature} if payment_signature else None)</pre>
+<h3>JavaScript</h3>
+<pre>// Manteclaw Receipt Registry client — fetch only (Node 18+ / browsers; keep the key server-side).
+// Docs: https://manteclaw-x402-registry.fly.dev/docs
+const BASE = &quot;https://manteclaw-x402-registry.fly.dev&quot;;
+async function call(method, path, key, body, headers = {}) {
+  const r = await fetch(BASE + path, { method,
+    headers: { &quot;Content-Type&quot;: &quot;application/json&quot;, ...(key &amp;&amp; { &quot;X-Tenant-Key&quot;: key }), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() =&gt; ({})) };
+}
+export class Registry {
+  constructor(namespace, apiKey) { this.ns = namespace; this.key = apiKey; }
+  static signup(namespace) { return call(&quot;POST&quot;, &quot;/v1/signup&quot;, null, { namespace }); } // api_key shown once; 100 free
+  t(method, sub, body, headers) { return call(method, `/v1/tenants/${this.ns}${sub}`, this.key, body, headers); }
+  record(rec) { return this.t(&quot;POST&quot;, &quot;/records&quot;, rec); } // {fingerprint,settlement_hash,call_id,ts,network,resource,receipt,payer}
+  get(key, payer) { const q = new URLSearchParams({ key, ...(payer &amp;&amp; { payer }) }); return this.t(&quot;GET&quot;, `/records?${q}`); }
+  used(fingerprint) { return this.t(&quot;GET&quot;, `/used?fingerprint=${encodeURIComponent(fingerprint)}`); }
+  attempt(fingerprint) { return this.t(&quot;POST&quot;, &quot;/attempts&quot;, { fingerprint }); }
+  counts() { return this.t(&quot;GET&quot;, &quot;/counts&quot;); }
+  status(callId) { return this.t(&quot;GET&quot;, `/status?call_id=${encodeURIComponent(callId)}`); }
+  registerKey(keyId, publicKeyB64) { return this.t(&quot;POST&quot;, &quot;/keys&quot;, { key_id: keyId, public_key: publicKeyB64 }); }
+  verify(receipt) { return call(&quot;POST&quot;, `/public/tenants/${this.ns}/verify`, null, { receipt }); } // public, no key
+  topup(paymentSignature) { return this.t(&quot;POST&quot;, &quot;/topup&quot;, undefined,
+    paymentSignature ? { &quot;PAYMENT-SIGNATURE&quot;: paymentSignature } : {}); } // no arg -&gt; 402; signed -&gt; +1,000 ($1 USDC Base)
+}</pre>
