@@ -9,9 +9,16 @@ async function call(method, path, key, body, headers = {}) {
 }
 export class Registry {
   constructor(namespace, apiKey) { this.ns = namespace; this.key = apiKey; }
-  static signup(namespace) { return call("POST", "/v1/signup", null, { namespace }); } // api_key shown once; 100 free
+  static availability(namespace) { return call("GET", `/v1/namespaces/${namespace}/availability`, null); }
+  static signup(namespace) { return call("POST", "/v1/signup", null, { namespace }); } // api_key shown once; 0 free until wallet bind
+  static openapi() { return call("GET", "/openapi.json", null); } // OpenAPI 3.1 contract
   t(method, sub, body, headers) { return call(method, `/v1/tenants/${this.ns}${sub}`, this.key, body, headers); }
-  record(rec) { return this.t("POST", "/records", rec); } // {fingerprint,settlement_hash,call_id,ts,network,resource,receipt,payer}
+  record(rec, idempotencyKey) { return this.t("POST", "/records", rec,
+    idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}); } // fingerprint dedupe built in
+  siweNonce(address, purpose = "bind") { return call("POST", "/v1/siwe/nonce", null,
+    { namespace: this.ns, address, purpose }); } // sign returned message (EIP-191 personal_sign)
+  siweVerify(address, message, signature) { return call("POST", "/v1/siwe/verify", this.key,
+    { namespace: this.ns, address, message, signature }); } // bind unlocks free 100; signin -> session; rotate -> new key
   get(key, payer) { const q = new URLSearchParams({ key, ...(payer && { payer }) }); return this.t("GET", `/records?${q}`); }
   used(fingerprint) { return this.t("GET", `/used?fingerprint=${encodeURIComponent(fingerprint)}`); }
   attempt(fingerprint) { return this.t("POST", "/attempts", { fingerprint }); }
