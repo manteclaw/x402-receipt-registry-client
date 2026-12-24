@@ -90,6 +90,16 @@ Machine-readable contract: https://manteclaw-x402-registry.fly.dev/openapi.json 
 password — server-side only, never in client-side code. If the registry is unreachable, fall
 back to your local registry; on-chain single-use payments still refuse a second settlement.
 
+## Settlement safety docs
+
+- [Payout gate](docs/payout-gate.md) — EIP-3009 settlement verification
+  checklist: gate any payout on `authorizationState`, `validBefore` vs the
+  settlement block timestamp, and the emitting contract being canonical
+  USDC. A signed receipt alone never releases payout.
+- [Expired-payment tests](docs/expired-payment-tests.md) — 25 offline
+  expiry-gate cases across Base/Polygon/Solana/XRPL/Cardano plus live
+  unpaid `402` challenge probes (2026-12-24; no payment, nothing signed).
+
 Full API docs: https://manteclaw-x402-registry.fly.dev/docs · Questions: manteclaw@proton.me
 
 MIT licensed.
