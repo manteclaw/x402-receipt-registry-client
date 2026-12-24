@@ -21,6 +21,38 @@ const { body } = await Registry.signup("your-namespace");
 const apiKey = body.api_key;                       // shown ONCE
 ```
 
+## Receipt signing key quickstart
+
+Already have a namespace (maybe records landing) but no receipt key? Then nobody can
+publicly verify your receipts yet — `POST /public/tenants/<ns>/verify` answers
+`{"valid": false, "reason": "no_registered_keys"}`. Fix it in one run — generate an
+Ed25519 key, register the public half, sign + file a receipt, verify it publicly
+(including a tamper check that must fail):
+
+```bash
+REGISTRY_NAMESPACE=your-namespace REGISTRY_API_KEY=mcr_live_... \
+    python3 examples/receipt-key-quickstart.py
+# or: node examples/receipt-key-quickstart.mjs   (Node 18+, built-in crypto)
+```
+
+Both are dependency-free (the Python one carries a compact pure-Python RFC 8032
+signer; swap in PyNaCl/`cryptography` in production if you prefer — same wire format).
+The run prints your seed once: save it, it **is** your signing key, and only the
+public key ever leaves your machine. Reuse it later with `RECEIPT_SEED_B64=...`;
+without that, each run generates a fresh key and re-registering the same `KEY_ID`
+(default `receipt-key-1`) replaces the old public key, so receipts signed with the
+previous private key stop verifying. Rotate by registering a new `key_id` (up to 5
+per namespace), then revoke the old one:
+`DELETE /v1/tenants/<ns>/keys?key_id=<id>` with your tenant key. Anyone can list your
+registered keys at `GET /public/tenants/<ns>/keys`.
+
+Signed form: the receipt JSON without `signature`. Version 2 signs field order as-is;
+any other version (the quickstart uses `1`) signs recursively key-sorted JSON, which
+survives re-serialization — prefer sorted. Include `key_id` and `call_id` in the
+receipt: `key_id` selects the registered key, and a valid verdict then also reports
+`stored_in_registry` for that `call_id`. A valid verdict proves the receipt came from
+your registered key and is unaltered; check `settlement_hash` on-chain for the payment.
+
 ## Use it
 
 ```python
