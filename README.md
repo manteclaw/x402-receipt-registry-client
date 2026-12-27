@@ -1,9 +1,28 @@
 # x402 Receipt Registry Client
 
+## Signed receipts your buyers can verify — hosted.
+
+Your x402 service signs an Ed25519 receipt for every settled call. The
+Manteclaw Receipt Registry stores the settlement records so retrieval, replay
+checks and counts work across all your machines — and anyone can verify a
+receipt against your registered public key, no account needed.
+
+**Free beta: 100 records** once you bind a wallet (SIWE, one claim per
+wallet). Then **$1.00 USDC per 1,000 records**, topped up over x402 — the
+same rail you already sell on. No card, no subscription, no sales call.
+
+1. Claim a namespace (API key shown once). 2. Bind your wallet, unlock 100
+free records. 3. Register your receipt public key. 4. File a record per
+settled call; verify publicly at `/public/tenants/<you>/verify`.
+
+Dependency-free Python and JavaScript clients; OpenAPI 3.1; idempotency keys
+and rate limits included.
+
+Start: [interactive signup](https://manteclaw-x402-registry.fly.dev/signup) ·
+[full API docs](https://manteclaw-x402-registry.fly.dev/docs)
+
 Copy-paste clients for the [Manteclaw Receipt Registry](https://manteclaw-x402-registry.fly.dev/docs) —
-hosted settlement registry for x402 services. Your service issues Ed25519-signed receipts;
-the registry stores settlement records so retrieval, replay checks and counts work across
-all your machines. **Free beta: 100 records once a wallet is bound (SIWE, one claim per wallet)**, then **$1.00 USDC per 1,000 records** via x402 top-up.
+hosted settlement registry for x402 services.
 
 No dependencies: Python stdlib only, JavaScript `fetch` only (Node 18+).
 
